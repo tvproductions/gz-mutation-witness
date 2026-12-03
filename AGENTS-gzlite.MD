@@ -1,4 +1,4 @@
-# Skills-first development stack
+# GZ Lite development stack
 
 Read the project's `AGENTS.md` and linked authorities first. Preserve its
 domain rules, decisions, verification commands and app architecture. These
@@ -8,19 +8,21 @@ Preserve failing results. Verify installed revisions and discovery separately
 from configuration.
 
 **Resolve starter references from the source, version and exact SHA in
-`.gz-starter/bundle.lock.json`.** Read the named `docs/` sections in that
+`.gzlite/bundle.lock.json`.** Read the named `docs/` sections in that
 reviewed starter checkout, or use a project-owned reconciliation with recorded
 provenance. If the governing source is unavailable, report the gap and leave
-dependent decisions unresolved. Recognize **GZ Starter**, **starter** and
-**starter template** as shorthand for `gz-starter`. Preserve canonical IDs in
+dependent decisions unresolved. Recognize **GZ Lite**, **GZ Starter**, **starter** and
+**starter template** as references to `gzlite`. Preserve canonical IDs in
 commands and provenance. Route “update the starter” or “check the starter
-template” through `update-gz-template` or `docs/updating.md` in the corresponding
-update or review mode. Clarify only if the reference is ambiguous.
+template” through `gzl-update` in the corresponding update or review mode.
+Find it in the `gzlite` plugin on Claude and Codex. Use `docs/updating.md`
+directly if the skill is unavailable. Clarify only if the reference is ambiguous.
 
-Both lanes MUST store starter state in `.gz-starter/`. Before first adoption
-or an upgrade, inspect `.skills-first/` for legacy state. Follow
-`docs/updating.md#relocate-legacy-starter-state` to review, back up, relocate,
-and verify recognized artifacts. Preserve recorded provenance, local edits,
+Both lanes MUST store starter state in `.gzlite/`. Before first adoption
+or an upgrade, inspect `.gz-starter/` and `.skills-first/` for legacy state. Follow
+`docs/migrating-from-gz-starter.md` to preview and apply a fingerprinted
+`gzlite migrate` for recognized legacy state. Use `gzlite freshen` to update
+an existing GZ Lite adoption. Preserve recorded provenance, local edits,
 and unrelated content. Resolve linked or dual state before retrying.
 
 **Dependency maintenance MUST complete migration to the latest stable versions
@@ -43,8 +45,8 @@ SP's `using-superpowers` for development within those boundaries, gz-skills
 skills for project operations. Confirm actual plugin discovery before invoking
 upstream workflows. Read
 `docs/architecture.md#outer-loop-inner-loop-and-supplemental-disciplines`.
-The starter owns only `update-gz-template`, its helper, configuration, provenance
-and policy. Keep generic workflows and skills upstream.
+The starter owns the `gzlite` plugin that provides `gzl-update`, its helper, configuration,
+provenance and policy. Keep generic workflows and skills upstream.
 
 Use direct `git` and `gh` commands. Use Python for substantive processing through
 `uv run --locked python`, honoring the exact managed pin and supported uv.
@@ -75,9 +77,9 @@ existing planning and handoff authority without creating a ledger or gzkit
 lifecycle.
 
 During design, execution and review in either lane, follow the
-[identified ADR policy](https://github.com/tvproductions/gz-starter/blob/a1c3550eac441b0a7beaddc66fb00c58ce0f1e6a/docs/engineering/architectural-decisions.md). Preserve its
-[immutable canonical source](https://github.com/tvproductions/gz-starter/blob/a1c3550eac441b0a7beaddc66fb00c58ce0f1e6a/docs/engineering/architectural-decisions.md) and the version, full
-SHA, content hash and link/local choice in `.gz-starter/bundle.lock.json`.
+[identified ADR policy](https://github.com/tvproductions/gzlite/blob/300fdf596d9109bc78a12272b458358e31162a9f/docs/engineering/architectural-decisions.md). Preserve its
+[immutable canonical source](https://github.com/tvproductions/gzlite/blob/300fdf596d9109bc78a12272b458358e31162a9f/docs/engineering/architectural-decisions.md) and the version, full
+SHA, content hash and link/local choice in `.gzlite/bundle.lock.json`.
 Honor the selected working copy, preserve local adaptations and report source
 conflicts. Identify and retain the project's existing ADR collection and reuse
 approved entries. Obtain separate explicit human approval of the exact new or
@@ -99,9 +101,9 @@ activation repair. Use `configure --host` for full adoption. Verify installed
 revisions and enablement separately, including the outside-project control.
 Codex CLI 0.166.0 `plugin add` enables user-wide. Do not use it for project
 installation, updates or reinstalls. For OpenCode 2.2.0 project
-commands, use the reviewed starter's `uv run --locked gz-starter run-opencode
---project <root> -- <native arguments>`. Read `docs/adoption.md#opencode` for its
-scope and actual discovery checks.
+commands, use the reviewed starter's `uv run --locked gzlite run-opencode
+--project <root> -- <native arguments>` to make the packaged `gzl-update`
+available. Read `docs/adoption.md#opencode` for scope and discovery checks.
 
 ## Python baseline and configuration
 
@@ -165,10 +167,11 @@ At adoption, Python-family changes, design, review and scoped maintenance, use
 versioned official documentation and
 `docs/engineering/python.md#version-aware-design` to assess idioms, stdlib changes
 and deprecations. Record concrete benefits, risks and adopt/defer decisions.
-For pattern and OS-seam work, use `docs/gz-skills-python.md` to find the selected
-gz-skills workflows, including `gzs-cross-platform-python`. Preserve the bound
-runtime policy, report missing or conflicting evidence, and verify the actual
-host separately.
+For pattern work, use `gzs-idiomatic-pattern-detect` and, after approval of a
+simplification, `gzs-idiomatic-pattern-apply`. Use `gzs-cross-platform` for OS
+seams. Follow the Python guidance in those skills and the bindings in
+`docs/gz-skills-python.md`. Preserve the runtime policy, report missing or
+conflicting evidence, and verify the actual host separately.
 
 ## Version and maintenance decisions
 

@@ -1,18 +1,19 @@
 {
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": false,
+    "superpowers@gzlite-0-19-0": true,
+    "superpowers-backplane@gzlite-0-19-0": false,
+    "gz-skills@gzlite-0-19-0": true,
+    "gzlite@gzlite-0-19-0": true
+  },
   "extraKnownMarketplaces": {
-    "skills-first-starter": {
+    "gzlite-0-19-0": {
       "source": {
         "source": "git",
-        "url": "https://github.com/tvproductions/gz-starter.git",
-        "ref": "a1c3550eac441b0a7beaddc66fb00c58ce0f1e6a"
+        "url": "https://github.com/tvproductions/gzlite.git",
+        "ref": "300fdf596d9109bc78a12272b458358e31162a9f"
       },
       "autoUpdate": false
     }
-  },
-  "enabledPlugins": {
-  "superpowers@skills-first-starter": true,
-  "superpowers-backplane@skills-first-starter": false,
-  "gz-skills@skills-first-starter": true,
-  "superpowers@claude-plugins-official": false
-}
+  }
 }

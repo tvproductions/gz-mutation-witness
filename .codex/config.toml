@@ -1,20 +1,27 @@
 
-[plugins."superpowers@skills-first-starter"]
-enabled = true
-
-[plugins."superpowers-backplane@skills-first-starter"]
-enabled = false
-
-[plugins."gz-skills@skills-first-starter"]
-enabled = true
-
 [plugins."superpowers@gzfactory-development"]
 enabled = false
 
 [plugins."gz-skills@gzfactory-development"]
 enabled = false
 
-[marketplaces.skills-first-starter]
+
+[marketplaces."gzlite-0-19-0"]
 source_type = "git"
-source = "https://github.com/tvproductions/gz-starter.git"
-ref = "a1c3550eac441b0a7beaddc66fb00c58ce0f1e6a"
+source = "https://github.com/tvproductions/gzlite.git"
+ref = "300fdf596d9109bc78a12272b458358e31162a9f"
+
+[plugins."superpowers@gzlite-0-19-0"]
+enabled = true
+
+[plugins."superpowers-backplane@gzlite-0-19-0"]
+enabled = false
+
+[plugins."gz-skills@gzlite-0-19-0"]
+enabled = true
+
+[plugins."gzlite@gzlite-0-19-0"]
+enabled = true
+
+[plugins."gz-skills@superpowers-backplane"]
+enabled = false

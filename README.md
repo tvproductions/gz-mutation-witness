@@ -50,5 +50,5 @@ uv run --locked pre-commit run --all-files
 ```
 
 Run the project verifier and its unittest suite directly with
-`uv run --locked gz-starter verify --project .`. For on-demand class cohesion,
+`uv run --locked gzlite verify --project .`. For on-demand class cohesion,
 run `uv run --locked --group hygiene cohesion -d src`.

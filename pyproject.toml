@@ -13,7 +13,7 @@ dependencies = ["pydantic>=2.14.1"]
 Repository = "https://github.com/tvproductions/gz-mutation-witness"
 
 [build-system]
-requires = ["uv_build==0.13.9"]
+requires = ["uv_build==0.13.12"]
 build-backend = "uv_build"
 
 [tool.uv]
@@ -24,13 +24,13 @@ python-preference = "only-managed"
 module-name = "gz_mutation_witness"
 
 [tool.uv.sources]
-gz-starter = { git = "https://github.com/tvproductions/gz-starter.git", rev = "a1c3550eac441b0a7beaddc66fb00c58ce0f1e6a" }
+gzlite = { git = "https://github.com/tvproductions/gzlite.git", rev = "300fdf596d9109bc78a12272b458358e31162a9f" }
 
 [dependency-groups]
 dev = [
-    "gz-starter[verification]",
+    "gzlite[verification]",
     "ruff==0.17.6",
-    "ty==0.0.107",
+    "ty==1.0.0",
     "pre-commit==4.7.0",
 ]
 hygiene = [
@@ -47,5 +47,21 @@ select = ["E4", "E7", "E9", "F", "I", "UP", "B", "SIM", "RUF"]
 [tool.ty.environment]
 python-version = "3.14"
 
+[tool.ty.analysis]
+respect-type-ignore-comments = false
+return-type-inference = "always"
+strict-equality-semantics = true
+strict-generic-narrowing = true
+
+[tool.ty.rules]
+disjoint-cast = "error"
+missing-type-argument = "error"
+redundant-condition = "error"
+unsound-return = "error"
+unused-ignore-comment = "error"
+
 [tool.ty.src]
 include = ["src", "tests"]
+
+[tool.ty.terminal]
+error-on-warning = true
