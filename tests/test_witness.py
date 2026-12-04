@@ -16,6 +16,7 @@ So `killed` and `survived` are claims about the guard, while `invalid` and
 `inconclusive` are claims about the RUN, and the four are reported separately.
 """
 
+import errno
 import os
 import shutil
 import subprocess
@@ -890,6 +891,83 @@ unittest.main(module='test_subject', verbosity=2)
 
 
 class TestExecutionRecovery(unittest.TestCase):
+    def test_darwin_zombie_group_preserves_the_command_result(self) -> None:
+        if sys.platform != "darwin":
+            self.skipTest("requires a Darwin process group")
+
+        # Both processes are children of the test so that the second remains
+        # unreaped after the adapter waits for the leader.
+        command = [sys.executable, "-c", "input(); print('finished')"]
+        with (
+            TemporaryFile() as stdout,
+            TemporaryFile() as stderr,
+            subprocess.Popen(
+                command, process_group=0, stdin=subprocess.PIPE, stdout=stdout, stderr=stderr
+            ) as leader,
+        ):
+            assert leader.stdin is not None
+            try:
+                with subprocess.Popen(
+                    ["/bin/sh", "-c", "exit 0"], process_group=leader.pid
+                ) as member:
+                    deadline = time.monotonic() + 3
+                    while (
+                        os.waitid(os.P_PID, member.pid, os.WEXITED | os.WNOWAIT | os.WNOHANG)
+                        is None
+                    ):
+                        self.assertLess(time.monotonic(), deadline, "group member did not exit")
+                        time.sleep(0.01)
+                    leader.stdin.write(b"\n")
+                    leader.stdin.flush()
+                    try:
+                        result = local_execution._capture(
+                            leader,
+                            command,
+                            3,
+                            lambda: local_execution._stop_process_group(leader.pid),
+                            lambda: local_execution._wait_for_process_group(leader.pid),
+                            stdout,
+                            stderr,
+                        )
+                    except ContainmentError as error:
+                        self.fail(str(error))
+                    self.assertEqual((result.returncode, result.stdout), (0, "finished\n"))
+            finally:
+                leader.stdin.close()
+
+    def test_darwin_denied_signal_to_live_group_raises_containment_error(self) -> None:
+        if sys.platform != "darwin":
+            self.skipTest("requires a Darwin process group")
+
+        command = [sys.executable, "-c", "import sys; sys.stdin.buffer.read()"]
+        test_command = [sys.executable, "-c", "pass"]
+        with subprocess.Popen(command, process_group=0, stdin=subprocess.PIPE) as member:
+            assert member.stdin is not None
+            try:
+                with (
+                    TemporaryFile() as stdout,
+                    TemporaryFile() as stderr,
+                    subprocess.Popen(test_command, process_group=member.pid) as leader,
+                    mock.patch.object(local_execution, "_SHUTDOWN_TIMEOUT", 0.05),
+                    mock.patch.object(
+                        os, "killpg", side_effect=PermissionError(errno.EPERM, "denied")
+                    ),
+                    self.assertRaisesRegex(ContainmentError, "did not exit") as raised,
+                ):
+                    local_execution._capture(
+                        leader,
+                        test_command,
+                        1,
+                        lambda: local_execution._stop_process_group(member.pid),
+                        lambda: local_execution._wait_for_process_group(member.pid),
+                        stdout,
+                        stderr,
+                    )
+                self.assertIsNone(member.poll())
+                self.assertIsInstance(raised.exception.__cause__, TimeoutError)
+            finally:
+                member.stdin.close()
+
     def test_cannot_confirm_shutdown_preserves_partial_timeout_output(self) -> None:
         process = mock.Mock()
         process.wait.side_effect = [

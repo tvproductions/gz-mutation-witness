@@ -2,20 +2,52 @@
 
 ## Resume
 
-The backlog review recommends triaging [#15](https://github.com/tvproductions/gz-mutation-witness/issues/15)
-first. On macOS, gzkit reports intermittent witness aborts when process-group
-shutdown returns `EPERM`. The issue demonstrates Darwin's behavior on an
-unreaped group. The remaining proof is a reproduction through this library.
-gzkit reports continued witness aborts after its separate recursion fix.
-[Recursion fix](https://github.com/tvproductions/gzkit/issues/1422) ·
-[Consumer verification report](https://github.com/tvproductions/gzkit/issues/1423)
-
-When product work resumes, start with a bounded native macOS regression at the
-process-group adapter. Verify that an exited group can complete with a verdict
-and that an unconfirmed live group still raises `ContainmentError`. A confirmed
-compatible correction would be a candidate for `0.3.2`. Patch scope and release
-publication are separate decisions.
+The first backlog item is [#15](https://github.com/tvproductions/gz-mutation-witness/issues/15).
+The 0.3.2 candidate corrects the macOS witness abort. On December 4 the
+maintainer authorized the tagged release and a separate line-ending policy
+change. The release workflow verifies the tagged commit before publication.
 [Shutdown adapter](../../src/gz_mutation_witness/local_execution.py#L78)
+
+## Issue #15 triage
+
+Reproduced on macOS ARM64, Darwin 27.2.0, with CPython 3.14.10 at `2e87170`.
+In 20 calls to `run_mutation_sweep`, the baseline test forked a child that
+blocked in `signal.pause()` while the test process exited normally. Five
+sweeps raised `ContainmentError` with `EPERM`. The other 15 returned a
+`killed` verdict for the mutation. All 20 restored the original source.
+
+A deterministic adapter probe used a separate process group with a leader
+and a second child. `waitid(WEXITED | WNOWAIT)` confirmed the second child's
+exit while leaving it unreaped. Once the leader exited successfully,
+`_capture` raised `ContainmentError` and preserved its output as a diagnostic.
+Both the group `SIGKILL` and signal-0 calls returned `EPERM` against an
+unreaped group. A live-group control that withheld the shutdown signal kept
+the member alive and raised `ContainmentError` at the confirmation deadline.
+
+The adapter defers Darwin permission errors to shutdown confirmation.
+Darwin's `libproc` reports process status in the managed group without
+launching `/bin/ps`, which could not execute in the workspace sandbox.
+A fresh membership snapshot must contain only processes confirmed to have
+exited. An unconfirmed group still raises `ContainmentError` at the deadline.
+Both native regression cases passed, and 40 public sweeps returned the
+expected verdict with source restored while observing real `EPERM` responses.
+The locked pre-commit gate passed on macOS. The suite reported 43 passing
+tests and one Windows-only skip. The wheel and source distribution built
+as 0.3.2. The subprocess portability check passed. The full portability
+scan reported the repository's existing missing `.gitattributes` file.
+[Confirmed defect](https://github.com/tvproductions/gz-mutation-witness/issues/15)
+
+The December 4 release preflight passed Ruff C901 at ceiling 20, Lizard
+1.26.1 over all 110 functions with maximum 19, and both import-layer
+contracts. Cohesion scores for the stateful execution and cache classes
+matched the maintenance baseline. Coverage.py measured 74% overall and
+83% in the execution adapter on macOS. Cosmic Ray killed the selected
+mutation that reversed the Darwin zombie check. deptry found no dependency
+issues, and OSV found no known advisories in the locked registry packages
+or build backend. Interrogate reported 63.2%, Vulture flagged five
+signature parameters, and Bandit reported six low-severity findings at
+existing process boundaries. Cognitive qualification remains DEFERRED /
+measurement UNKNOWN at ceiling 15.
 
 ## Backlog decisions
 

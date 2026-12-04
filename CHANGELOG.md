@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2 (2026-12-04)
+
+- [#15](https://github.com/tvproductions/gz-mutation-witness/issues/15) lets
+  macOS sweeps finish when the remaining process group members have exited
+  and are awaiting reaping. Unconfirmed shutdown still aborts the sweep.
+- Update the development and release toolchain to GZ Lite 0.19.0 and
+  bump the pinned release workflow to setup-uv 10.4.2.
+
 ## 0.3.1 (2026-11-22)
 
 - [#14](https://github.com/tvproductions/gz-mutation-witness/issues/14) stops

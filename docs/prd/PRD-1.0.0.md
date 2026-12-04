@@ -130,6 +130,10 @@ adds monotonic durations for the baseline, each witness, and the sweep.
 Timings are for measurement only.
 The public result contract is under review in [ADR-0002, edition 1](../superpowers/specs/ADR-0002-001-record-elapsed-sweep-timings.md).
 The published baseline is 0.3.1 at `788dbb0ed450b588534d37c537ae6bdce63305e6`.
+The 0.3.2 candidate corrects the macOS shutdown failure in
+[#15](https://github.com/tvproductions/gz-mutation-witness/issues/15) within
+the existing containment contract. Its regression gate covers both an exited
+group that yields a verdict and a live group that raises a containment error.
 
 ## Decisions
 

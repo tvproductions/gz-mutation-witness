@@ -9,7 +9,6 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable
-from contextlib import suppress
 from pathlib import Path
 from typing import Protocol
 
@@ -78,20 +77,86 @@ class LocalExecutionSession:
 if sys.platform != "win32":
 
     def _stop_process_group(pid: int) -> None:
-        with suppress(ProcessLookupError):
+        try:
             os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            # Darwin can deny a signal to an unreaped group. Confirm separately.
+            if sys.platform != "darwin":
+                raise
 
     def _wait_for_process_group(pid: int) -> None:
         deadline = time.monotonic() + _SHUTDOWN_TIMEOUT
+        denied: PermissionError | None = None
         while time.monotonic() < deadline:
             try:
                 os.killpg(pid, 0)
             except ProcessLookupError:
                 return
+            except PermissionError as error:
+                if sys.platform != "darwin":
+                    raise
+                denied = error
             if sys.platform == "linux" and _only_zombies(pid, Path("/proc")):
                 return
+            if sys.platform == "darwin" and _darwin_group_exited(pid):
+                return
             time.sleep(0.01)
-        raise TimeoutError(f"Process group {pid} did not exit")
+        raise TimeoutError(f"Process group {pid} did not exit") from denied
+
+
+def _darwin_group_exited(group: int) -> bool:
+    """Confirm that every remaining Darwin group member has exited."""
+    import ctypes
+
+    libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+    list_members = libproc.proc_listpgrppids
+    list_members.argtypes = (ctypes.c_int, ctypes.c_void_p, ctypes.c_int)
+    process_info = libproc.proc_pidinfo
+    process_info.argtypes = (
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_uint64,
+        ctypes.c_void_p,
+        ctypes.c_int,
+    )
+    capacity = list_members(group, None, 0)
+    if capacity <= 0:
+        return False
+    members = (ctypes.c_int * capacity)()
+    buffer_size = ctypes.sizeof(members)
+
+    def snapshot() -> set[int] | None:
+        ctypes.set_errno(0)
+        count = list_members(group, members, buffer_size)
+        if not 0 <= count < capacity or ctypes.get_errno():
+            return None
+        return set(members[:count])
+
+    initial = snapshot()
+    if initial is None:
+        return False
+    if not initial:
+        return True
+
+    # Darwin's proc_bsdshortinfo contains sixteen 32-bit words, with the
+    # process status in word 3. A nonzero arg asks libproc to include zombies.
+    info = (ctypes.c_uint32 * 16)()
+    short_bsd_info = 13  # PROC_PIDT_SHORTBSDINFO in sys/proc_info.h
+    zombie = 5  # SZOMB in sys/proc.h
+    info_size = ctypes.sizeof(info)
+    exited = {
+        pid
+        for pid in initial
+        if process_info(pid, short_bsd_info, 1, info, info_size) == info_size
+        and info[2] == group
+        and info[3] == zombie
+    }
+    # A live member could fork or exit during the status reads. Require a
+    # fresh, complete membership snapshot to contain only confirmed zombies.
+    remaining = snapshot()
+    return remaining is not None and remaining <= exited
 
 
 def _only_zombies(group: int, proc: Path) -> bool:
