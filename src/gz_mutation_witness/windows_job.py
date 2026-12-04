@@ -118,7 +118,7 @@ def _initial_thread(pid: int) -> int:
         available = _kernel.Thread32First(snapshot, ctypes.byref(entry))
         while available:
             if entry.owner_pid == pid:
-                return entry.thread_id
+                return int(entry.thread_id)
             entry.size = ctypes.sizeof(entry)
             available = _kernel.Thread32Next(snapshot, ctypes.byref(entry))
         raise OSError(f"Could not find the initial thread of suspended process {pid}")
@@ -214,7 +214,7 @@ class WindowsJob:
             None,
         ):
             raise WinError(ctypes.get_last_error())
-        return data.active_processes
+        return int(data.active_processes)
 
     def stop(self) -> None:
         if self._active_processes() and not _kernel.TerminateJobObject(self._handle, 1):

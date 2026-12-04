@@ -48,6 +48,9 @@ or build backend. Interrogate reported 63.2%, Vulture flagged five
 signature parameters, and Bandit reported six low-severity findings at
 existing process boundaries. Cognitive qualification remains DEFERRED /
 measurement UNKNOWN at ceiling 15.
+The Windows-targeted type check surfaced two DWORD returns that the
+updated verifier inferred as `Any`. The Windows adapter now returns
+those values explicitly as Python integers.
 
 ## Backlog decisions
 
