@@ -28,7 +28,7 @@ from pathlib import Path, PureWindowsPath
 from tempfile import TemporaryDirectory, TemporaryFile
 from unittest import mock
 
-from gz_mutation_witness import BaselineCache, local_execution
+from gz_mutation_witness import BaselineCache, MutationSweep, local_execution
 from gz_mutation_witness import witness as mutation_witness
 from gz_mutation_witness.run_contract import ContainmentError
 from gz_mutation_witness.witness import Mutation, run_mutation_sweep
@@ -66,6 +66,46 @@ def _fixture(root: Path) -> Path:
 _TEST_CMD = ["python3", "-m", "unittest", "test_subject", "-v"]
 
 
+class TestSweepTimings(unittest.TestCase):
+    def test_sweeps_measure_attempts_and_reuse_the_observed_baseline_duration(self) -> None:
+        cache = BaselineCache()
+        mutations = [
+            Mutation(
+                find="return False",
+                replace="return True",
+                label="guard",
+                expected_tests=["test_rejects_zero"],
+            ),
+            Mutation(find="absent", replace="unused", label="invalid"),
+        ]
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = _fixture(root)
+            original = source.read_bytes()
+            ticks = iter([0, 1, 4, 5, 10, 11, 12, 14, 20, 21, 25, 26, 28, 29])
+            with mock.patch.object(
+                mutation_witness, "perf_counter", side_effect=ticks, create=True
+            ):
+                first = run_mutation_sweep(root, source, mutations, _TEST_CMD, baseline_cache=cache)
+                cached = run_mutation_sweep(
+                    root, source, mutations, _TEST_CMD, baseline_cache=cache
+                )
+            self.assertEqual(source.read_bytes(), original)
+        self.assertEqual((first.baseline_duration_seconds, first.duration_seconds), (3, 14))
+        self.assertEqual((cached.baseline_duration_seconds, cached.duration_seconds), (3, 9))
+        self.assertEqual([w.duration_seconds for w in first.witnesses], [5, 1])
+        self.assertEqual([w.duration_seconds for w in cached.witnesses], [4, 2])
+        self.assertEqual([w.outcome for w in cached.witnesses], ["killed", "invalid"])
+
+        saved = first.model_dump_json()
+        self.assertNotIn("duration_seconds", saved)
+        restored = MutationSweep.model_validate_json(saved)
+        self.assertEqual(restored.model_dump_json(), saved)
+        self.assertIsNone(restored.duration_seconds)
+        self.assertIsNone(restored.baseline_duration_seconds)
+        self.assertIsNone(restored.witnesses[0].duration_seconds)
+
+
 class TestBaseline(unittest.TestCase):
     def test_a_red_baseline_makes_every_mutation_inconclusive(self) -> None:
         # Without a green baseline nothing downstream means anything: every
@@ -88,6 +128,8 @@ class TestBaseline(unittest.TestCase):
         self.assertFalse(sweep.baseline_green)
         self.assertEqual([w.outcome for w in sweep.witnesses], ["inconclusive"])
         self.assertIn("baseline", sweep.witnesses[0].reason.lower())
+        self.assertIsInstance(sweep.baseline_duration_seconds, float)
+        self.assertIsNone(sweep.witnesses[0].duration_seconds)
 
 
 class TestBaselineCache(unittest.TestCase):
@@ -819,6 +861,7 @@ class TestHungRun(unittest.TestCase):
         sweep = self._sweep_with_hang(lambda text: "while True:" in text)
         self.assertEqual([w.outcome for w in sweep.witnesses], ["inconclusive", "killed"])
         self.assertIn("600", sweep.witnesses[0].reason)
+        self.assertIsInstance(sweep.witnesses[0].duration_seconds, float)
         self.assertEqual(sweep.restored_source_sha256, sweep.source_sha256)
         self.assertFalse(sweep.is_conclusive)
 
@@ -826,6 +869,9 @@ class TestHungRun(unittest.TestCase):
         sweep = self._sweep_with_hang(lambda text: True)
         self.assertFalse(sweep.baseline_green)
         self.assertIn("600", sweep.baseline_output_tail)
+        self.assertIsInstance(sweep.baseline_duration_seconds, float)
+        self.assertIsInstance(sweep.duration_seconds, float)
+        self.assertTrue(all(w.duration_seconds is None for w in sweep.witnesses))
         self.assertEqual({w.outcome for w in sweep.witnesses}, {"inconclusive"})
 
     def test_timeout_stops_a_cache_writing_descendant_and_continues(self) -> None:

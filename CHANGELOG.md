@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 (2026-12-04)
+
+- [#9](https://github.com/tvproductions/gz-mutation-witness/issues/9) reports
+  elapsed seconds for the baseline, each attempted mutation, and the whole sweep
+  on the Python results. A cache hit retains the original baseline duration,
+  and a mutation skipped after a red baseline has no duration. Saved results
+  keep their existing format.
+
 ## 0.3.2 (2026-12-04)
 
 - [#15](https://github.com/tvproductions/gz-mutation-witness/issues/15) lets

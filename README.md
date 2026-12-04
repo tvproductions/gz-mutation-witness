@@ -35,6 +35,22 @@ the environment, executable resolution, or external fixtures. A red baseline
 keeps the affected mutants inconclusive. A timed-out baseline is retried on the
 next sweep. Omitting the cache runs a fresh baseline each time.
 
+## Measure sweep time
+
+`run_mutation_sweep` reports elapsed seconds on the Python result:
+
+- `sweep.baseline_duration_seconds` measures the original baseline observation.
+  A cache hit reports that observation's original duration.
+- `witness.duration_seconds` measures an attempt from validation through source
+  restoration. Invalid and timed-out attempts are timed. A skipped mutation has
+  no duration.
+- `sweep.duration_seconds` measures the current sweep, including source reads and
+  restoration. On a cache hit, it includes retrieval but excludes the original
+  baseline run.
+
+Durations are available through these attributes. The result's existing
+`model_dump()` and `model_dump_json()` methods preserve the saved-result schema.
+
 ## Provenance
 
 Extracted as-is from [gzkit](https://github.com/tvproductions/gzkit) at commit

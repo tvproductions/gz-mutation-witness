@@ -55,10 +55,13 @@ those values explicitly as Python integers.
 ## Backlog decisions
 
 - [#9](https://github.com/tvproductions/gz-mutation-witness/issues/9) remains the
-  selected `0.4.0` feature. Get the maintainer's decision on cached baseline
-  durations and result-schema compatibility in the exact
-  [timing ADR edition](../superpowers/specs/ADR-0002-001-record-elapsed-sweep-timings.md)
-  before dependent implementation.
+  selected `0.4.0` feature. Durations are exposed on Python results and the saved
+  result format is preserved. The [original timing proposal](../superpowers/specs/ADR-0002-001-record-elapsed-sweep-timings.md)
+  is retained as design history.
+  The 0.4.0 preflight passed the locked project gate and portability scan.
+  On macOS, 44 tests passed with one Windows-only skip. The published 0.3.2
+  package read and round-tripped a new sweep export byte for byte. Both 0.4.0
+  distributions installed and imported at the Pydantic 2.14.1 floor.
 - [#2](https://github.com/tvproductions/gz-mutation-witness/issues/2) and
   [#14](https://github.com/tvproductions/gz-mutation-witness/issues/14) were
   still open at review. Their original scopes shipped in

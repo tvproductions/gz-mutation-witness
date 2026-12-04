@@ -39,6 +39,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from time import perf_counter
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -98,6 +99,13 @@ class MutationWitness(BaseModel):
     )
     pycache_prefix: str = Field(default="", description="Isolated bytecode cache for this run")
     output_tail: str = Field(default="", description="Tail of the mutated run's output")
+    duration_seconds: float | None = Field(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+        exclude=True,
+        description="Elapsed time for the mutation attempt in seconds, or None if skipped",
+    )
 
 
 class MutationSweep(BaseModel):
@@ -113,6 +121,20 @@ class MutationSweep(BaseModel):
     baseline_executed_tests: list[str] = Field(default_factory=list)
     baseline_tests_run: int = Field(default=0)
     witnesses: list[MutationWitness] = Field(default_factory=list, description="Per-mutation")
+    baseline_duration_seconds: float | None = Field(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+        exclude=True,
+        description="Elapsed time for the original baseline observation in seconds",
+    )
+    duration_seconds: float | None = Field(
+        default=None,
+        ge=0,
+        allow_inf_nan=False,
+        exclude=True,
+        description="Elapsed time for this sweep call in seconds",
+    )
 
     @property
     def killed(self) -> int:
@@ -151,6 +173,7 @@ class _BaselineObservation:
     executed_tests: frozenset[str]
     test_count: int
     output_tail: str
+    duration_seconds: float
     timed_out: bool = False
 
 
@@ -222,6 +245,7 @@ def hang_reason(subject: str) -> str:
 
 
 def _run_baseline(project_root: Path, command: list[str]) -> _BaselineObservation:
+    started = perf_counter()
     with LocalExecutionSession(project_root, _run) as session:
         result = session.run(command)
     output_tail = _output_tail(result.output, session.cleanup_diagnostic)
@@ -231,6 +255,7 @@ def _run_baseline(project_root: Path, command: list[str]) -> _BaselineObservatio
             executed_tests=frozenset(),
             test_count=0,
             output_tail=_output_tail(output_tail, hang_reason("the baseline run")),
+            duration_seconds=perf_counter() - started,
             timed_out=True,
         )
     executed, _, count = read_test_observations(result.output)
@@ -239,6 +264,7 @@ def _run_baseline(project_root: Path, command: list[str]) -> _BaselineObservatio
         executed_tests=frozenset(executed),
         test_count=count,
         output_tail=output_tail,
+        duration_seconds=perf_counter() - started,
     )
 
 
@@ -401,12 +427,17 @@ def run_mutation_sweep(
     Pass a shared baseline_cache to reuse observations across sequential sweeps
     in one batch. Start a fresh cache when other test inputs or the environment change.
 
+    Durations are available on the Python results and excluded from serialization.
+    A cache hit retains the original baseline duration, while the sweep total
+    measures this call. A mutation skipped after a red baseline has no duration.
+
     Returns:
         MutationSweep recording whether the baseline was green, the original and restored source
         hashes, the baseline's executed tests, count and output tail, and one witness per mutation
         (each ``inconclusive`` when the baseline is not green).
 
     """
+    started = perf_counter()
     original_bytes = source.read_bytes()
     original = original_bytes.decode("utf-8")
     source_sha256 = hashlib.sha256(original_bytes).hexdigest()
@@ -428,17 +459,19 @@ def run_mutation_sweep(
                     )
                 )
                 continue
-            witnesses.append(
-                _witness_one(
-                    mutation,
-                    source=source,
-                    original=original,
-                    cwd=project_root,
-                    command=command,
-                    baseline_tests=baseline.executed_tests,
-                )
+            attempt_started = perf_counter()
+            witness = _witness_one(
+                mutation,
+                source=source,
+                original=original,
+                cwd=project_root,
+                command=command,
+                baseline_tests=baseline.executed_tests,
             )
             source.write_bytes(original_bytes)
+            witnesses.append(
+                witness.model_copy(update={"duration_seconds": perf_counter() - attempt_started})
+            )
     except BaseException as error:
         try:
             source.write_bytes(original_bytes)
@@ -457,4 +490,6 @@ def run_mutation_sweep(
         baseline_tests_run=baseline.test_count,
         baseline_output_tail=baseline.output_tail,
         witnesses=witnesses,
+        baseline_duration_seconds=baseline.duration_seconds,
+        duration_seconds=perf_counter() - started,
     )
