@@ -2,6 +2,7 @@
 
 from gz_mutation_witness.copied_workspace import copied_project
 from gz_mutation_witness.local_execution import run_isolated
+from gz_mutation_witness.parallel_sweep import run_parallel_mutation_sweep
 from gz_mutation_witness.run_contract import ContainmentError
 from gz_mutation_witness.witness import (
     BaselineCache,
@@ -22,4 +23,5 @@ __all__ = [
     "copied_project",
     "run_isolated",
     "run_mutation_sweep",
+    "run_parallel_mutation_sweep",
 ]
