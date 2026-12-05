@@ -134,8 +134,9 @@ class TestCopiedProject(unittest.TestCase):
         with self.assertRaises(OSError), copied_project(self.original, include=["link.py"]):
             self.fail("copied a symlink")
 
-    @unittest.skipUnless(hasattr(os, "mkfifo"), "POSIX named pipe")
     def test_rejects_special_files_in_an_included_directory(self) -> None:
+        if sys.platform == "win32":
+            self.skipTest("POSIX named pipe")
         fixtures = self.original / "fixtures"
         fixtures.mkdir()
         os.mkfifo(fixtures / "pipe")
