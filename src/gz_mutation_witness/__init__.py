@@ -1,5 +1,8 @@
 """Mutation-sweep witness with a four-way verdict: killed, survived, invalid, inconclusive."""
 
+from gz_mutation_witness.copied_workspace import copied_project
+from gz_mutation_witness.local_execution import run_isolated
+from gz_mutation_witness.run_contract import ContainmentError
 from gz_mutation_witness.witness import (
     BaselineCache,
     Mutation,
@@ -11,9 +14,12 @@ from gz_mutation_witness.witness import (
 
 __all__ = [
     "BaselineCache",
+    "ContainmentError",
     "Mutation",
     "MutationOutcome",
     "MutationSweep",
     "MutationWitness",
+    "copied_project",
+    "run_isolated",
     "run_mutation_sweep",
 ]

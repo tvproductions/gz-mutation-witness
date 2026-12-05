@@ -40,18 +40,18 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
-from typing import Literal
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from gz_mutation_witness.failure import classify_failure
+from gz_mutation_witness.local_execution import DEFAULT_RUN_TIMEOUT_SECONDS as _RUN_TIMEOUT_S
 from gz_mutation_witness.local_execution import LocalExecutionSession, run_command
 from gz_mutation_witness.observations import read_failure_blocks, read_test_observations
-from gz_mutation_witness.run_contract import ExecutionSession
+from gz_mutation_witness.run_contract import ContainmentError, ExecutionSession
 
 MutationOutcome = Literal["killed", "survived", "invalid", "inconclusive"]
 
-_RUN_TIMEOUT_S = 600
 _FIXTURE_FRAME = re.compile(
     r"^  File .*, line \d+, in (?:setUp|tearDown|setUpClass|tearDownClass|"
     r"setUpModule|tearDownModule|asyncSetUp|asyncTearDown|_callCleanup)$",
@@ -283,10 +283,16 @@ def _compile_command(source: Path) -> list[str]:
     ]
 
 
+class _SweepSource(Protocol):
+    def read_bytes(self) -> bytes: ...
+    def write_bytes(self, data: bytes) -> int: ...
+
+
 def _witness_one(
     mutation: Mutation,
     *,
     source: Path,
+    source_io: _SweepSource,
     original: str,
     cwd: Path,
     command: list[str],
@@ -308,7 +314,7 @@ def _witness_one(
             target_present=True,
         )
 
-    source.write_bytes(mutated.encode("utf-8"))
+    source_io.write_bytes(mutated.encode("utf-8"))
     with LocalExecutionSession(cwd, _run) as session:
         witness = _grade_attempt(mutation, source, mutated, command, baseline_tests, session)
     if session.cleanup_diagnostic:
@@ -437,8 +443,21 @@ def run_mutation_sweep(
         (each ``inconclusive`` when the baseline is not green).
 
     """
+    return _sweep(project_root, source, source, mutations, command, baseline_cache=baseline_cache)
+
+
+def _sweep(
+    project_root: Path,
+    source: Path,
+    source_io: _SweepSource,
+    mutations: list[Mutation],
+    command: list[str],
+    *,
+    baseline_cache: BaselineCache | None = None,
+    restore_after_containment: bool = True,
+) -> MutationSweep:
     started = perf_counter()
-    original_bytes = source.read_bytes()
+    original_bytes = source_io.read_bytes()
     original = original_bytes.decode("utf-8")
     source_sha256 = hashlib.sha256(original_bytes).hexdigest()
     baseline = (
@@ -463,29 +482,32 @@ def run_mutation_sweep(
             witness = _witness_one(
                 mutation,
                 source=source,
+                source_io=source_io,
                 original=original,
                 cwd=project_root,
                 command=command,
                 baseline_tests=baseline.executed_tests,
             )
-            source.write_bytes(original_bytes)
+            source_io.write_bytes(original_bytes)
             witnesses.append(
                 witness.model_copy(update={"duration_seconds": perf_counter() - attempt_started})
             )
     except BaseException as error:
+        if isinstance(error, ContainmentError) and not restore_after_containment:
+            raise
         try:
-            source.write_bytes(original_bytes)
+            source_io.write_bytes(original_bytes)
         except OSError as restore_error:
             error.add_note(f"Could not restore the original source: {restore_error}")
         raise
     else:
-        source.write_bytes(original_bytes)
+        source_io.write_bytes(original_bytes)
 
     return MutationSweep(
         source=str(source),
         baseline_green=baseline.green,
         source_sha256=source_sha256,
-        restored_source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+        restored_source_sha256=hashlib.sha256(source_io.read_bytes()).hexdigest(),
         baseline_executed_tests=sorted(baseline.executed_tests),
         baseline_tests_run=baseline.test_count,
         baseline_output_tail=baseline.output_tail,

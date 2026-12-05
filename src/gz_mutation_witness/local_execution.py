@@ -15,6 +15,7 @@ from typing import Protocol
 from gz_mutation_witness.executables import resolve_argv
 from gz_mutation_witness.run_contract import CommandResult, ContainmentError
 
+DEFAULT_RUN_TIMEOUT_SECONDS = 600
 _SHUTDOWN_TIMEOUT = 5.0
 
 
@@ -283,3 +284,21 @@ def run_command(
             stdout,
             stderr,
         )
+
+
+def run_isolated(
+    command: list[str],
+    cwd: Path,
+    pycache_prefix: Path,
+    extra_env: dict[str, str] | None = None,
+    pythonpath_prefix: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """Run a command with bounded process lifetime and a caller-owned bytecode cache.
+
+    A nonzero exit returns normally. A confirmed timeout raises
+    `subprocess.TimeoutExpired` with captured output. Retain the cache and
+    report its path if `ContainmentError` leaves shutdown uncertain.
+    """
+    return run_command(
+        command, cwd, pycache_prefix, DEFAULT_RUN_TIMEOUT_SECONDS, extra_env, pythonpath_prefix
+    )
