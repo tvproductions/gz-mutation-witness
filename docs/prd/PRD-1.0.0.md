@@ -130,10 +130,10 @@ adds monotonic durations for the baseline, each attempted mutation, and the
 sweep. The Python results expose durations for measurement, while saved results
 retain their existing format. The earlier [timing proposal](../superpowers/specs/ADR-0002-001-record-elapsed-sweep-timings.md)
 remains as design history.
-The published baseline is [0.4.0](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.4.0)
-at `5086a613ee4b90ae5b44f40312a7697fd4962820`. The next selected change is
-[#10](https://github.com/tvproductions/gz-mutation-witness/issues/10) at the
-unreleased additive target 0.5.0. Its public contract is recorded in
+The published baseline for 0.5.0 is [0.4.0](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.4.0)
+at `5086a613ee4b90ae5b44f40312a7697fd4962820`. The 0.5.0 release scope is
+[#10](https://github.com/tvproductions/gz-mutation-witness/issues/10), an
+additive public API change. Its public contract is recorded in
 [ADR-0004, edition 2](../decisions/ADR-0004-002-publish-isolated-execution-and-copied-sweeps.md).
 
 ## Decisions

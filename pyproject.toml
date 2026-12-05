@@ -13,7 +13,7 @@ dependencies = ["pydantic>=2.14.1"]
 Repository = "https://github.com/tvproductions/gz-mutation-witness"
 
 [build-system]
-requires = ["uv_build==0.13.12"]
+requires = ["uv_build==0.13.13"]
 build-backend = "uv_build"
 
 [tool.uv]
@@ -30,7 +30,7 @@ gzlite = { git = "https://github.com/tvproductions/gzlite.git", rev = "300fdf596
 dev = [
     "gzlite[verification]",
     "ruff==0.17.6",
-    "ty==1.0.0",
+    "ty==1.2.0",
     "pre-commit==4.7.0",
 ]
 hygiene = [
