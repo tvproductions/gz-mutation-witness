@@ -5,6 +5,9 @@
 - [#3](https://github.com/tvproductions/gz-mutation-witness/issues/3) adds
   `run_parallel_mutation_sweep` for same-file mutants, with one isolated
   copy per worker, one shared baseline, and input-order verdicts.
+- Complete temporary-copy cleanup after Ctrl-C, then propagate the interrupt.
+- Match all 118 serial witnesses on the broad O4 sweep at 2.72× speedup
+  with four workers. Full O4 replay qualification remains in the 1.0.0 scope.
 
 ## 0.5.0 (2026-12-04)
 
