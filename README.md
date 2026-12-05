@@ -84,6 +84,32 @@ If shutdown cannot be confirmed, the copy is retained and its path appears
 in the error diagnostics. After normal completion or an ordinary failure,
 the context removes the temporary tree.
 
+## Run same-file mutants in parallel
+
+```python
+from gz_mutation_witness import run_parallel_mutation_sweep
+
+sweep = run_parallel_mutation_sweep(
+    project_root,
+    "subject.py",
+    mutations,
+    command,
+    include=["subject.py", "test_subject.py"],
+    max_workers=4,
+)
+```
+
+The sweep runs one baseline and uses a separate temporary copy for each
+worker. Results follow the input mutation order. The default worker limit is
+the available process CPU count, capped by the mutation count. Set
+`max_workers` to limit simultaneous subprocesses and temporary copies.
+
+Keep original inputs stable. Use commands whose imports and project writes
+target the copy and whose verdicts are independent of prior runs, copy paths,
+execution order, and resources shared by workers. An interrupt stops dispatch
+and requests shutdown of active commands. If shutdown is uncertain, the
+affected copy and cache paths appear in the error diagnostics.
+
 ## Run a command with isolated bytecode
 
 Import `run_isolated` for tracing or other test commands outside a sweep.

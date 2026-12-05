@@ -136,6 +136,13 @@ at `5086a613ee4b90ae5b44f40312a7697fd4962820`. The 0.5.0 release scope is
 additive public API change. Its public contract is recorded in
 [ADR-0004, edition 2](../decisions/ADR-0004-002-publish-isolated-execution-and-copied-sweeps.md).
 
+The 0.6.0 candidate adds [#3](https://github.com/tvproductions/gz-mutation-witness/issues/3)
+over the published 0.5.0 baseline. Its public contract is recorded in
+[ADR-0005, edition 2](../decisions/ADR-0005-002-run-same-file-mutations-in-parallel.md).
+[ADR-0006](../decisions/ADR-0006-001-qualify-0-6-0-on-the-broad-o4-sweep.md)
+defines the broad O4 qualification for 0.6.0 and retains the full replay for
+1.0.0 acceptance.
+
 ## Decisions
 
 - **1.0.0 scope and performance** (maintainer, 2026-11-22): include all 14

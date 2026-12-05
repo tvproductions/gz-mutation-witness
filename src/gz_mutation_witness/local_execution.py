@@ -10,6 +10,7 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+from threading import Event
 from typing import Protocol
 
 from gz_mutation_witness.executables import resolve_argv
@@ -17,6 +18,11 @@ from gz_mutation_witness.run_contract import CommandResult, ContainmentError
 
 DEFAULT_RUN_TIMEOUT_SECONDS = 600
 _SHUTDOWN_TIMEOUT = 5.0
+_CANCELLATION_POLL_SECONDS = 0.05
+
+
+class _AttemptCancelled(Exception):
+    """Stop a worker without reporting a verdict for the interrupted attempt."""
 
 
 class _CaptureFile(Protocol):
@@ -193,10 +199,14 @@ def _capture(
     confirm: Callable[[], None],
     stdout_file: _CaptureFile,
     stderr_file: _CaptureFile,
+    cancellation: Event | None = None,
 ) -> subprocess.CompletedProcess[str]:
     failure: BaseException | None = None
     try:
-        process.wait(timeout=timeout)
+        if cancellation is None:
+            process.wait(timeout=timeout)
+        else:
+            _wait_with_cancellation(process, argv, timeout, cancellation)
     except BaseException as error:
         failure = error
 
@@ -234,6 +244,20 @@ def _capture(
     return subprocess.CompletedProcess(argv, process.returncode, stdout, stderr)
 
 
+def _wait_with_cancellation(
+    process: subprocess.Popen[bytes], argv: list[str], timeout: float, cancellation: Event
+) -> None:
+    deadline = time.monotonic() + timeout
+    while not cancellation.is_set():
+        if process.poll() is not None:
+            return
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(argv, timeout)
+        cancellation.wait(min(remaining, _CANCELLATION_POLL_SECONDS))
+    raise _AttemptCancelled
+
+
 def _read_output(stream: _CaptureFile, encoding: str) -> str:
     # A failed containment check can leave a writer. Read one bounded snapshot.
     size = os.fstat(stream.fileno()).st_size
@@ -249,6 +273,8 @@ def run_command(
     timeout: float,
     extra_env: dict[str, str] | None = None,
     pythonpath_prefix: str | None = None,
+    *,
+    cancellation: Event | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Capture a command and shut down its managed descendants before returning."""
     env = {**os.environ, **(extra_env or {})}
@@ -257,6 +283,8 @@ def run_command(
         env["PYTHONPATH"] = os.pathsep.join(p for p in (pythonpath_prefix, inherited) if p)
     env["PYTHONPYCACHEPREFIX"] = str(cache_path)
     argv = resolve_argv(command)
+    if cancellation is not None and cancellation.is_set():
+        raise _AttemptCancelled
     # A descendant can hold its output handles open after the command exits.
     # Regular files let shutdown proceed without waiting on pipe readers.
     with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
@@ -265,7 +293,9 @@ def run_command(
 
             with WindowsJob() as job:
                 process = job.start(argv, cwd, env, stdout.fileno(), stderr.fileno())
-                return _capture(process, argv, timeout, job.stop, job.confirm, stdout, stderr)
+                return _capture(
+                    process, argv, timeout, job.stop, job.confirm, stdout, stderr, cancellation
+                )
 
         process = subprocess.Popen(
             argv,
@@ -283,6 +313,7 @@ def run_command(
             lambda: _wait_for_process_group(process.pid),
             stdout,
             stderr,
+            cancellation,
         )
 
 

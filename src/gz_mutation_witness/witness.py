@@ -37,8 +37,10 @@ import hashlib
 import re
 import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from threading import Event
 from time import perf_counter
 from typing import Literal, Protocol
 
@@ -224,6 +226,8 @@ def _run(
     pycache_prefix: Path,
     extra_env: dict[str, str] | None = None,
     pythonpath_prefix: str | None = None,
+    *,
+    cancellation: Event | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Run the test command with an isolated bytecode cache (GHI #963).
 
@@ -233,7 +237,15 @@ def _run(
         The completed process with text-decoded stdout and stderr; a non-zero exit is not raised.
 
     """
-    return run_command(command, cwd, pycache_prefix, _RUN_TIMEOUT_S, extra_env, pythonpath_prefix)
+    return run_command(
+        command,
+        cwd,
+        pycache_prefix,
+        _RUN_TIMEOUT_S,
+        extra_env,
+        pythonpath_prefix,
+        cancellation=cancellation,
+    )
 
 
 def hang_reason(subject: str) -> str:
@@ -297,6 +309,7 @@ def _witness_one(
     cwd: Path,
     command: list[str],
     baseline_tests: frozenset[str],
+    runner: Callable[[list[str], Path, Path], subprocess.CompletedProcess[str]] | None = None,
 ) -> MutationWitness:
     """Apply one mutation, run the tree in isolation, and classify what happened."""
     if mutation.find not in original:
@@ -315,13 +328,55 @@ def _witness_one(
         )
 
     source_io.write_bytes(mutated.encode("utf-8"))
-    with LocalExecutionSession(cwd, _run) as session:
+    with LocalExecutionSession(cwd, _run if runner is None else runner) as session:
         witness = _grade_attempt(mutation, source, mutated, command, baseline_tests, session)
     if session.cleanup_diagnostic:
         witness = witness.model_copy(
             update={"output_tail": _output_tail(witness.output_tail, session.cleanup_diagnostic)},
         )
     return witness
+
+
+def _timed_attempt(
+    mutation: Mutation,
+    source: Path,
+    source_io: _SweepSource,
+    original_bytes: bytes,
+    original: str,
+    cwd: Path,
+    command: list[str],
+    baseline: _BaselineObservation,
+    *,
+    runner: Callable[[list[str], Path, Path], subprocess.CompletedProcess[str]] | None = None,
+) -> MutationWitness:
+    started = perf_counter()
+    witness = _witness_one(
+        mutation,
+        source=source,
+        source_io=source_io,
+        original=original,
+        cwd=cwd,
+        command=command,
+        baseline_tests=baseline.executed_tests,
+        runner=runner,
+    )
+    source_io.write_bytes(original_bytes)
+    return witness.model_copy(update={"duration_seconds": perf_counter() - started})
+
+
+def _blocked_witness(mutation: Mutation) -> MutationWitness:
+    return MutationWitness(
+        label=mutation.label,
+        outcome="inconclusive",
+        reason="baseline is not green — no mutant's failure can be attributed",
+    )
+
+
+def _restore_after_failure(source_io: _SweepSource, original: bytes, error: BaseException) -> None:
+    try:
+        source_io.write_bytes(original)
+    except OSError as restore_error:
+        error.add_note(f"Could not restore the original source: {restore_error}")
 
 
 def _grade_attempt(
@@ -470,44 +525,51 @@ def _sweep(
     try:
         for mutation in mutations:
             if not baseline.green:
-                witnesses.append(
-                    MutationWitness(
-                        label=mutation.label,
-                        outcome="inconclusive",
-                        reason="baseline is not green — no mutant's failure can be attributed",
-                    )
-                )
+                witnesses.append(_blocked_witness(mutation))
                 continue
-            attempt_started = perf_counter()
-            witness = _witness_one(
-                mutation,
-                source=source,
-                source_io=source_io,
-                original=original,
-                cwd=project_root,
-                command=command,
-                baseline_tests=baseline.executed_tests,
-            )
-            source_io.write_bytes(original_bytes)
             witnesses.append(
-                witness.model_copy(update={"duration_seconds": perf_counter() - attempt_started})
+                _timed_attempt(
+                    mutation,
+                    source,
+                    source_io,
+                    original_bytes,
+                    original,
+                    project_root,
+                    command,
+                    baseline,
+                )
             )
     except BaseException as error:
         if isinstance(error, ContainmentError) and not restore_after_containment:
             raise
-        try:
-            source_io.write_bytes(original_bytes)
-        except OSError as restore_error:
-            error.add_note(f"Could not restore the original source: {restore_error}")
+        _restore_after_failure(source_io, original_bytes, error)
         raise
     else:
         source_io.write_bytes(original_bytes)
 
+    return _sweep_result(
+        str(source),
+        source_sha256,
+        hashlib.sha256(source_io.read_bytes()).hexdigest(),
+        baseline,
+        witnesses,
+        started,
+    )
+
+
+def _sweep_result(
+    source: str,
+    source_sha256: str,
+    restored_source_sha256: str,
+    baseline: _BaselineObservation,
+    witnesses: list[MutationWitness],
+    started: float,
+) -> MutationSweep:
     return MutationSweep(
-        source=str(source),
+        source=source,
         baseline_green=baseline.green,
         source_sha256=source_sha256,
-        restored_source_sha256=hashlib.sha256(source_io.read_bytes()).hexdigest(),
+        restored_source_sha256=restored_source_sha256,
         baseline_executed_tests=sorted(baseline.executed_tests),
         baseline_tests_run=baseline.test_count,
         baseline_output_tail=baseline.output_tail,
