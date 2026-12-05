@@ -51,6 +51,53 @@ next sweep. Omitting the cache runs a fresh baseline each time.
 Durations are available through these attributes. The result's existing
 `model_dump()` and `model_dump_json()` methods preserve the saved-result schema.
 
+## Run sweeps in a temporary copy
+
+```python
+import sys
+from pathlib import Path
+
+from gz_mutation_witness import Mutation, copied_project
+
+mutation = Mutation(
+    find="return False",
+    replace="return True",
+    label="allow a rejected input",
+    expected_tests=["test_rejects_bad_input"],
+)
+with copied_project(Path.cwd(), include=["subject.py", "test_subject.py"]) as copy:
+    sweep = copy.run_sweep(
+        "subject.py", [mutation], [sys.executable, "-m", "unittest", "-v", "test_subject"]
+    )
+```
+
+Include the project-relative sources, tests, and fixtures the command needs.
+The copy skips `.git`, `.venv`, `__pycache__`, and any paths named in
+`exclude`. Use the source tree’s spelling for included and excluded paths. The
+copy rejects names that collide on the temporary filesystem, symbolic links,
+junctions, and special files. Use one active sweep per copy. Commands run
+with the copy as their working directory, and the result records a
+copy-relative source path. Use trusted commands and point their arguments
+and imports at the copy. The process can still access external paths.
+
+If shutdown cannot be confirmed, the copy is retained and its path appears
+in the error diagnostics. After normal completion or an ordinary failure,
+the context removes the temporary tree.
+
+## Run a command with isolated bytecode
+
+Import `run_isolated` for tracing or other test commands outside a sweep.
+Pass the command, working directory, and a dedicated caller-owned cache path.
+The runner sets `PYTHONPYCACHEPREFIX`, overlays `extra_env` on the inherited
+environment, and prepends `pythonpath_prefix` to the resulting `PYTHONPATH`.
+
+The result has a return code and separate stdout and stderr. The current
+command bound is 600 seconds. A confirmed timeout raises
+`subprocess.TimeoutExpired` with captured output. The caller can remove the
+cache after normal completion or a confirmed timeout. If a public
+`ContainmentError` leaves shutdown uncertain, retain the cache and report
+its path.
+
 ## Provenance
 
 Extracted as-is from [gzkit](https://github.com/tvproductions/gzkit) at commit

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 (2026-12-04)
+
+- [#10](https://github.com/tvproductions/gz-mutation-witness/issues/10) adds
+  `run_isolated` for managed subprocesses with a caller-owned bytecode cache
+  and `copied_project` for running sweeps in a temporary copy.
+- Run Linux and Windows verification on pull requests. Release CI uses
+  uv 0.13.13, uv-build 0.13.13, and ty 1.2.0.
+
 ## 0.4.0 (2026-12-04)
 
 - [#9](https://github.com/tvproductions/gz-mutation-witness/issues/9) reports

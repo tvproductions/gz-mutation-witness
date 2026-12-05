@@ -94,9 +94,9 @@ counts toward that scope. Benchmark evidence informs sequencing for #4 and #5.
 
 | Disposition | Work |
 | --- | --- |
-| Shipped | [#1](https://github.com/tvproductions/gz-mutation-witness/issues/1) judge each nominated test independently in 0.2.0. [#2](https://github.com/tvproductions/gz-mutation-witness/issues/2) opt-in baseline reuse in [0.3.0](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.3.0). [#14](https://github.com/tvproductions/gz-mutation-witness/issues/14) timeout cleanup and sweep continuation in [0.3.1](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.3.1). |
+| Shipped | [#1](https://github.com/tvproductions/gz-mutation-witness/issues/1) judge each nominated test independently in 0.2.0. [#2](https://github.com/tvproductions/gz-mutation-witness/issues/2) opt-in baseline reuse in [0.3.0](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.3.0). [#14](https://github.com/tvproductions/gz-mutation-witness/issues/14) timeout cleanup and sweep continuation in [0.3.1](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.3.1). [#9](https://github.com/tvproductions/gz-mutation-witness/issues/9) sweep timings in [0.4.0](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.4.0). |
 | Required · reliable execution | [#10](https://github.com/tvproductions/gz-mutation-witness/issues/10) public isolated runner and apply-in-a-copy helper. [#12](https://github.com/tvproductions/gz-mutation-witness/issues/12) retained evidence. [#8](https://github.com/tvproductions/gz-mutation-witness/issues/8) streaming, progress and resume over that evidence. |
-| Required · performance | [#9](https://github.com/tvproductions/gz-mutation-witness/issues/9) timings. [#3](https://github.com/tvproductions/gz-mutation-witness/issues/3) parallel execution within a file, using #10 and measured with #9. [#4](https://github.com/tvproductions/gz-mutation-witness/issues/4) relative hang bounds. [#5](https://github.com/tvproductions/gz-mutation-witness/issues/5) coverage-guided test selection. [#6](https://github.com/tvproductions/gz-mutation-witness/issues/6) in-process compile. [#7](https://github.com/tvproductions/gz-mutation-witness/issues/7) opt-in POSIX warm-worker accelerator. |
+| Required · performance | [#3](https://github.com/tvproductions/gz-mutation-witness/issues/3) parallel execution within a file, using #10 and measured with #9. [#4](https://github.com/tvproductions/gz-mutation-witness/issues/4) relative hang bounds. [#5](https://github.com/tvproductions/gz-mutation-witness/issues/5) coverage-guided test selection. [#6](https://github.com/tvproductions/gz-mutation-witness/issues/6) in-process compile. [#7](https://github.com/tvproductions/gz-mutation-witness/issues/7) opt-in POSIX warm-worker accelerator. |
 | Required · generation and review | [#11](https://github.com/tvproductions/gz-mutation-witness/issues/11) adopter-contracted generation. [#13](https://github.com/tvproductions/gz-mutation-witness/issues/13) equivalent-mutant review and reviewed survival rates. |
 
 The architecture requirement applies across this work. Review consequential
@@ -130,9 +130,11 @@ adds monotonic durations for the baseline, each attempted mutation, and the
 sweep. The Python results expose durations for measurement, while saved results
 retain their existing format. The earlier [timing proposal](../superpowers/specs/ADR-0002-001-record-elapsed-sweep-timings.md)
 remains as design history.
-The published baseline is [0.3.2](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.3.2)
-at `f8fae23ab6149036bccefeb49924bdf66b245df2`. It corrected the macOS
-shutdown failure in [#15](https://github.com/tvproductions/gz-mutation-witness/issues/15).
+The published baseline for 0.5.0 is [0.4.0](https://github.com/tvproductions/gz-mutation-witness/releases/tag/v0.4.0)
+at `5086a613ee4b90ae5b44f40312a7697fd4962820`. The 0.5.0 release scope is
+[#10](https://github.com/tvproductions/gz-mutation-witness/issues/10), an
+additive public API change. Its public contract is recorded in
+[ADR-0004, edition 2](../decisions/ADR-0004-002-publish-isolated-execution-and-copied-sweeps.md).
 
 ## Decisions
 
