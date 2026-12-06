@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.6.0 (unreleased)
+## 0.6.0 (2026-12-05)
 
 - [#3](https://github.com/tvproductions/gz-mutation-witness/issues/3) adds
   `run_parallel_mutation_sweep` for same-file mutants, with one isolated
