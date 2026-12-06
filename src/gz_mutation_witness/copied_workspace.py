@@ -131,17 +131,32 @@ class CopiedProject:
             )
             return result.model_copy(update={"source": relative.as_posix()})
         except ContainmentError as error:
-            self._retain = True
-            error.add_note(f"Project copy retained after containment failure: {self.root}")
+            self._retain_after(error)
             raise
         finally:
             self._active.release()
+
+    def _retain_after(self, error: ContainmentError) -> None:
+        self._retain = True
+        error.add_note(f"Project copy retained after containment failure: {self.root}")
 
     def _close(self) -> None:
         with self._active:
             self._closed = True
             if not self._retain:
-                shutil.rmtree(self.root)
+                try:
+                    shutil.rmtree(self.root)
+                except KeyboardInterrupt as interrupt:
+                    # A partial removal is safe to retry before delivering Ctrl-C.
+                    try:
+                        shutil.rmtree(self.root)
+                    except FileNotFoundError:
+                        pass
+                    except (OSError, KeyboardInterrupt) as cleanup_error:
+                        interrupt.add_note(
+                            f"Could not finish removing project copy {self.root}: {cleanup_error}"
+                        )
+                    raise
 
 
 @contextmanager

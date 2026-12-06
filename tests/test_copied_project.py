@@ -69,6 +69,30 @@ class TestCopiedProject(unittest.TestCase):
         self.assertFalse(first_root.exists())
         self.assertFalse(second_root.exists())
 
+    def test_interrupt_during_removal_finishes_cleanup_and_propagates(self) -> None:
+        remove_tree = shutil.rmtree
+        interrupt = KeyboardInterrupt()
+        interrupted = False
+
+        def remove_with_interrupt(root: Path) -> None:
+            nonlocal interrupted
+            if not interrupted:
+                interrupted = True
+                (root / "subject.py").unlink()
+                raise interrupt
+            remove_tree(root)
+
+        with (
+            mock.patch.object(shutil, "rmtree", side_effect=remove_with_interrupt),
+            self.assertRaises(KeyboardInterrupt) as observed,
+            copied_project(self.original, include=_FILES) as copy,
+        ):
+            self.addCleanup(remove_tree, copy.root, ignore_errors=True)
+
+        self.assertIs(observed.exception, interrupt)
+        self.assertFalse(copy.root.exists())
+        self.assertEqual((self.original / "subject.py").read_bytes(), _SOURCE.encode())
+
     def test_rejects_escaping_copy_inputs_and_sources(self) -> None:
         for path in ("../elsewhere", str(self.original / "subject.py")):
             with (
